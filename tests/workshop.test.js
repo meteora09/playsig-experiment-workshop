@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assignedArm,resultSummary,workshopAreas} from '../src/workshop.js';
+import {funnelCounts,journeyScenarios,stepDropoff} from '../src/journeys.js';
+import {baselineStepCounts,baselineSignalIds,baselineSignalSummary} from '../src/baseline.js';
+import {workshopGuidance} from '../src/workshopGuidance.js';
+
+test('Statsig guidance maps each team to its actual target and baseline metric',()=>{
+  for(const [area,scenario] of Object.entries(journeyScenarios)){
+    const guide=workshopGuidance(area);
+    assert.equal(guide.primaryMetric,`playsig_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
+    assert.equal(guide.powerMetric,`playsig_baseline_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
+    assert.ok(guide.populationFilter.includes(`step_id=${scenario.steps[scenario.focus].id}`));
+  }
+  assert.equal(workshopGuidance('H').guardrailMetric,null);
+});
+
+test('baseline worksheet data matches each team funnel and keeps signals on the focus screen',()=>{
+  for(const [area,scenario] of Object.entries(journeyScenarios)){
+    const counts=baselineStepCounts(area);
+    assert.deepEqual(counts,scenario.sample.control);
+    const signals=baselineSignalSummary(area);
+    assert.equal(signals.length,2);
+    for(const signal of signals){
+      assert.ok(signal.users>signal.continued);
+      assert.ok(signal.continued>=0);
+    }
+    assert.deepEqual(baselineSignalIds(area,counts[scenario.focus]),[]);
+  }
+});
+
+test('eight teams have isolated experiment areas and events',()=>{
+  assert.equal(workshopAreas.length,8);
+  assert.equal(new Set(workshopAreas.map(area=>area.id)).size,8);
+  assert.equal(new Set(workshopAreas.map(area=>area.event)).size,8);
+  for(const area of workshopAreas){
+    const scenario=journeyScenarios[area.id];
+    assert.equal(scenario.steps.length,4);
+    assert.ok(scenario.details.length>=2);
+    assert.ok(scenario.focus<scenario.success);
+    assert.equal(new Set(scenario.steps.map(step=>step.id)).size,4);
+    for(const arm of ['control','treatment'])assert.ok(scenario.sample[arm].every((value,index,all)=>index===0||value<=all[index-1]));
+  }
+});
+
+test('auto assignment is stable for a team and user',()=>{
+  assert.equal(assignedArm('A','team-A-001'),assignedArm('A','team-A-001'));
+  assert.ok(['control','treatment'].includes(assignedArm('H','team-H-001')));
+});
+
+test('result calculations reject impossible counts and show point differences',()=>{
+  assert.equal(resultSummary({controlVisitors:10,treatmentVisitors:10,controlConversions:11,treatmentConversions:3}),null);
+  const result=resultSummary({controlVisitors:100,treatmentVisitors:100,controlConversions:20,treatmentConversions:27});
+  assert.equal(result.control,0.2);
+  assert.equal(result.treatment,0.27);
+  assert.ok(Math.abs(result.difference-0.07)<1e-10);
+});
+
+test('local funnel counts unique auto assigned users and excludes QA previews',()=>{
+  const events=[
+    {area:'A',name:'funnel_step_view',step_id:'landing',arm:'control',userId:'user-1',previewMode:'auto'},
+    {area:'A',name:'funnel_step_view',step_id:'landing',arm:'control',userId:'user-1',previewMode:'auto'},
+    {area:'A',name:'funnel_step_view',step_id:'category',arm:'control',userId:'user-1',previewMode:'auto'},
+    {area:'A',name:'funnel_step_view',step_id:'landing',arm:'treatment',userId:'qa-1',previewMode:'treatment'},
+  ];
+  const result=funnelCounts(events,'A');
+  assert.deepEqual(result.control,[1,1,0,0]);
+  assert.deepEqual(result.treatment,[0,0,0,0]);
+  assert.ok(Math.abs(stepDropoff([10,7,4,2],1)-0.3)<1e-10);
+});

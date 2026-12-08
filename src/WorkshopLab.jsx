@@ -1,0 +1,57 @@
+import React,{useState} from 'react';
+import {ArrowRight,Check,ClipboardList,ExternalLink,FlaskConical,Play} from 'lucide-react';
+import {getArm,workshopAreas} from './workshop';
+import {journeyScenarios,stepDropoff} from './journeys';
+import historicalCsv from '../data/historical-baseline/daily-summary.csv?raw';
+import {parseHistoricalBaseline} from './historicalBaseline';
+import {FunnelClueChart,SignalComparisonChart} from './ClueCharts';
+import {statsigMetricUrl,statsigPowerUrl,workshopGuidance} from './workshopGuidance';
+import './workshop.css';
+
+const stages=[['hypothesis','상황·단서'],['design','지표 안내'],['implement','화면 QA'],['analyze','Statsig 결과']];
+const Link=({href,children})=><a className="workshop-external" href={href} target="_blank" rel="noreferrer">{children}<ExternalLink size={14}/></a>;
+const historicalBaseline=parseHistoricalBaseline(historicalCsv);
+const formatCount=value=>value.toLocaleString('ko-KR');
+
+function BaselineTrend({baseline}){
+  const points=baseline.daily;
+  const min=0;
+  const max=Math.ceil(Math.max(...points.map(point=>point.starts))/10)*10;
+  const height=104;
+  const width=560;
+  const coords=points.map((point,index)=>({x:20+index*(width-40)/(points.length-1),y:height-16-(point.starts-min)/(max-min||1)*(height-32)}));
+  return <div className="workshop-baseline-trend"><div><strong>일별 여정 시작자</strong><small>56일 · 요일별 방문 규모의 변화</small></div><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${points.map(point=>`${point.date.slice(5)} ${point.starts}명`).join(', ')}`}><line x1="20" y1={height-16} x2={width-20} y2={height-16} stroke="#dbe2f5"/><polyline points={coords.map(point=>`${point.x},${point.y}`).join(' ')} fill="none" stroke="#4059c8" strokeWidth="2.5" strokeLinejoin="round"/></svg><div className="workshop-baseline-trend-labels">{baseline.weeks.map((week,index)=><span key={week.date}><small>{index+1}주</small><strong>{week.date.slice(5)}</strong></span>)}</div></div>;
+}
+
+export default function WorkshopLab({workshop,onPatch,onLaunch,statsigStatus,effectiveArm}){
+  const [copied,setCopied]=useState(false);
+  const area=workshopAreas.find(item=>item.id===workshop.selected)||workshopAreas[0];
+  const journey=journeyScenarios[area.id];
+  const guide=workshopGuidance(area.id);
+  const baseline=historicalBaseline[area.id];
+  const counts=baseline.counts;
+  const signals=baseline.signals;
+  const arm=effectiveArm||getArm(workshop);
+  const setStep=step=>onPatch({step});
+  const copyLink=async()=>{await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#/team/${area.id}`);setCopied(true);setTimeout(()=>setCopied(false),1800);};
+
+  return <section className="workshop-page shell">
+    <div className="workshop-intro"><span className="workshop-kicker"><FlaskConical size={16}/> PLAYSIG EXPERIMENT WORKSHOP</span><h1>여덟 팀, 여덟 개의 실험 영역</h1><p>목업에서는 실험 전 행동 단서와 화면을 살펴봅니다. 가설 작성, 지표 선택, 기간 산정과 결과 판단은 Statsig에서 진행하세요.</p><div className="workshop-meta"><span>8개 영역</span><span>실험 전 기준선</span><span>Statsig {statsigStatus}</span></div></div>
+    <div className="workshop-layout"><aside className="workshop-areas" aria-label="팀별 실험 영역"><div className="workshop-side-title">실험 영역 선택 <small>각 팀이 한 영역을 담당</small></div>{workshopAreas.map(item=><button key={item.id} className={item.id===area.id?'selected':''} onClick={()=>onPatch({selected:item.id,userId:`team-${item.id}-001`,step:'hypothesis'})}><span className="workshop-team">{item.id}</span><span><strong>{item.name}</strong><small>{item.team}</small></span><ArrowRight size={15}/></button>)}</aside>
+      <div className="workshop-main"><div className="workshop-area-head"><div><span className="workshop-eyebrow">TEAM {area.id} / {area.team}</span><h2>{area.name}</h2><p>{area.problem}</p></div><div className="workshop-actions"><button className="workshop-secondary" onClick={copyLink}>{copied?<Check size={16}/>:<ClipboardList size={16}/>} {copied?'링크 복사됨':'팀 링크 복사'}</button><button className="workshop-open" onClick={()=>onLaunch(area)}><Play size={16}/> 담당 화면 열기</button></div></div>
+        <div className="workshop-flow-map"><strong>이 팀의 사용자 여정</strong><div>{journey.steps.map((screen,index)=><React.Fragment key={screen.id}><span>{index+1}. {screen.title}{index===journey.focus&&<em>담당 화면</em>}</span>{index<journey.steps.length-1&&<ArrowRight size={13}/>}</React.Fragment>)}</div></div>
+        <div className="workshop-stages">{stages.map(([id,label],index)=><button key={id} className={workshop.step===id?'current':''} onClick={()=>setStep(id)}><span>{index+1}</span>{label}</button>)}</div>
+
+        {workshop.step==='hypothesis'&&<div className="workshop-card"><div className="workshop-card-heading"><span>01</span><div><h3>실험 전 상황과 단서</h3><p>기준선의 이탈 구간과 행동을 보고 담당 화면을 살펴보세요.</p></div></div><div className="workshop-baseline"><div><strong>실험 전 방문자 {formatCount(counts[0])}명</strong><small>{baseline.from}~{baseline.to} · {baseline.days}일 합성 행동 데이터 · 실험 노출 없음</small></div><BaselineTrend baseline={baseline}/><FunnelClueChart steps={journey.steps} counts={counts} focus={journey.focus}/><SignalComparisonChart signals={signals} focusCount={counts[journey.focus]} nextCount={counts[journey.focus+1]}/></div><div className="workshop-clue"><strong>{guide.focusStep.title} → {guide.nextStep.title}</strong><span>이 구간 이탈 {(stepDropoff(counts,journey.focus+1)*100).toFixed(1)}% · {formatCount(counts[journey.focus])}명 중 {formatCount(counts[journey.focus+1])}명 진입</span></div><div className="workshop-hints"><strong>가설을 위한 질문</strong><ol><li>어떤 정보나 선택을 찾으려고 화면을 다시 살펴봤을까요?</li><li>위 행동을 한 사용자와 하지 않은 사용자의 다음 단계 진입은 어떻게 다를까요?</li><li>담당 화면의 요소 한 가지만 바꾼다면 무엇을 검증하겠나요?</li></ol><p>행동 단서만으로 원인을 단정할 수는 없습니다. 화면을 확인한 뒤 가설을 Statsig의 Hypothesis에 작성하세요.</p></div><div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig에서 가설 작성</Link><button className="workshop-next" onClick={()=>setStep('design')}>지표 안내 보기 <ArrowRight size={16}/></button></div></div>}
+
+        {workshop.step==='design'&&<div className="workshop-card"><div className="workshop-card-heading"><span>02</span><div><h3>Statsig에 입력할 지표</h3><p>실험 설정과 지표 선택은 Statsig에서 진행합니다. 미리 연결된 지표를 확인하거나 변경할 때 아래 이름을 사용하세요.</p></div></div><div className="workshop-guidance-list"><div><small>실험</small><code>{guide.experimentName}</code><span>User ID 배정 · Control/Treatment 50:50 · Development 테스트</span></div><div><small>Scorecard 1차 지표</small><code>{guide.primaryMetric}</code><span>목표 단계의 고유 사용자 수 · 증가 방향</span><Link href={statsigMetricUrl(guide.primaryMetric)}>지표 열기</Link></div><div><small>Scorecard 후속 지표</small>{guide.guardrailMetric?<><code>{guide.guardrailMetric}</code><span>마지막 단계까지 이어지는지 확인 · 증가 방향</span><Link href={statsigMetricUrl(guide.guardrailMetric)}>지표 열기</Link></>:<span>현재 태깅에는 노출 후 독립적인 보호 지표가 없습니다. 예약 완료 이후 취소·문의 이벤트를 추가해야 합니다.</span>}</div><div><small>기간 계산기 성과 지표</small><code>{guide.powerMetric}</code><span>실험 전 기준선 지표입니다. Scorecard 지표와 행동 의미는 같고 이벤트 이름은 분리되어 있습니다.</span><Link href={statsigMetricUrl(guide.powerMetric)}>기준선 지표 열기</Link></div><div><small>기간 계산기 대상 집단</small><code>{guide.populationFilter}</code><span>Population에서 Qualifying Event를 선택하고 담당 화면 진입자만 남기세요. {guide.populationMetric}은 진입 규모를 비교할 참고 지표입니다.</span></div></div><div className="workshop-power-note"><strong>기간 계산기 확인 결과</strong><p>기준선 지표는 계산기에서 선택되지만 현재 과거 데이터가 없다는 경고가 표시됩니다. 오늘 한 번 보낸 합성 데이터만으로 실제 권장 기간을 확정할 수 없습니다.</p><p>대상 집단과 지표를 선택해 설정 흐름을 연습하고 MDE·유의수준·검정력을 토론하세요. 충분한 기간의 대표 데이터가 쌓인 뒤 계산 결과를 사용합니다.</p></div><div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig 실험 설정</Link><Link href={statsigPowerUrl}>기간 계산기</Link><button className="workshop-next" onClick={()=>setStep('implement')}>화면 QA 보기 <ArrowRight size={16}/></button></div></div>}
+
+        {workshop.step==='implement'&&<div className="workshop-card"><div className="workshop-card-heading"><span>03</span><div><h3>Control / Treatment 화면 QA</h3><p>Statsig에 입력한 변경안과 목업 화면을 비교하세요.</p></div></div><div className="workshop-preview-grid"><div className="workshop-preview-option"><span>CONTROL</span><strong>기존 PLAYSIG 목업 화면</strong><p>현재 기본 UI를 유지합니다.</p></div><div className="workshop-preview-option treatment"><span>TREATMENT</span><strong>{area.message}</strong><p>{area.change}</p></div></div><div className="workshop-fields"><label>실습용 User ID<input value={workshop.userId} onChange={event=>onPatch({userId:event.target.value})} placeholder={`team-${area.id}-001`}/></label><label>화면 미리보기<select value={workshop.preview} onChange={event=>onPatch({preview:event.target.value})}><option value="auto">자동 배정</option><option value="control">Control 강제 미리보기</option><option value="treatment">Treatment 강제 미리보기</option></select></label></div><div className="workshop-assignment">현재 표시: <b>{arm==='treatment'?'Treatment':'Control'}</b><small>팀 {area.id} · {workshop.userId||'ID 미입력'}</small></div><div className="workshop-actions"><button className="workshop-open" onClick={()=>onLaunch(area)}><Play size={16}/> 담당 화면 열기</button><Link href={guide.experimentUrl}>Statsig 설정 확인</Link><button className="workshop-secondary" onClick={()=>setStep('analyze')}>결과 확인 안내 <ArrowRight size={16}/></button></div></div>}
+
+        {workshop.step==='analyze'&&<div className="workshop-card"><div className="workshop-card-heading"><span>04</span><div><h3>Statsig에서 결과 확인</h3><p>목업에 수치를 입력해 결론을 만들지 않습니다. Statsig의 Results와 Diagnostics를 확인하세요.</p></div></div><div className="workshop-hints"><strong>확인 순서</strong><ol><li>Development 노출 로그에서 그룹 배정과 User ID를 확인합니다.</li><li>1차 지표 <code>{guide.primaryMetric}</code>와 후속 지표의 방향을 비교합니다.</li><li>표본 수, 기간, 데이터 누락을 확인한 뒤 Statsig에 결론을 기록합니다.</li></ol><p>기존 합성 실험 시드는 기능 점검용입니다. 단일 시점의 합성 결과를 실제 효과나 권장 기간으로 해석하지 마세요.</p></div><div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig 실험 결과</Link><Link href={statsigPowerUrl}>기간 계산기</Link></div></div>}
+
+        <div className="workshop-event-log"><div><strong>이 브라우저의 화면 QA 기록</strong><small>최근 8개 · 팀별 로컬 기록</small></div>{(workshop.events||[]).filter(event=>event.area===area.id).slice(0,8).length?<ul>{workshop.events.filter(event=>event.area===area.id).slice(0,8).map((event,index)=><li key={`${event.at}-${index}`}><span>{event.name}</span><small>{event.arm} · {new Date(event.at).toLocaleTimeString('ko-KR')}</small></li>)}</ul>:<p>담당 화면을 열고 행동하면 여기에 표시됩니다.</p>}</div>
+      </div>
+    </div>
+  </section>;
+}

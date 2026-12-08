@@ -1,0 +1,15 @@
+node_modules
+dist
+.env.local
+.env.*.local
+.DS_Store
+data/historical-baseline/events.csv
+data/historical-baseline/manifest.json
+data/historical-baseline/s3/
+scripts/
+EXPERIMENT_SCENARIOS.md
+BACKFILL_STATUS.md
+WORKSHOP_FACILITATOR_PLAN.md
+WORKSHOP_PROBLEM_SHEET.md
+README.internal.md
+statsig-s3-bucket-policy-statement.json
