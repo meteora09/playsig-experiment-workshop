@@ -41,4 +41,23 @@
 .workshop-case-reading small{display:block;font-size:11px;color:#4059a4;margin-top:11px;font-weight:700}
 .workshop-case-facts{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 .workshop-case-facts span{font-size:11px;font-weight:800;color:#3a4f9d;background:#edf1ff;padding:7px 10px;border-radius:16px}
+.workshop-monitor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.workshop-monitor-grid .workshop-case-chart{min-width:0}
+.workshop-case-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.workshop-case-legend span{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#66718a}
+.workshop-case-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.workshop-case-legend b{color:#30417d;margin-left:3px}
+.workshop-case-axis{display:flex;justify-content:space-between;color:#929bad;margin-top:4px}
+.workshop-case-axis small{font-size:10px}
+.workshop-case-hint{border:1px solid #dce2fb;background:#f8faff;border-radius:11px;padding:15px 18px;margin-top:17px;color:#485472}
+.workshop-case-hint summary{cursor:pointer;color:#344cc0;font-size:13px;font-weight:800}
+.workshop-case-hint strong{display:block;font-size:13px;margin:14px 0 6px;color:#35447b}
+.workshop-case-hint p{font-size:12px;line-height:1.65;margin:7px 0}
+.workshop-case-hint small{display:block;font-size:11px;line-height:1.6;margin-top:8px}
+.workshop-decision{display:grid;gap:9px;margin-top:20px;padding:20px;border:1px solid #dce2fb;border-radius:12px;background:#f8faff}
+.workshop-decision label{font-size:12px;font-weight:800;color:#364680}
+.workshop-decision select,.workshop-decision textarea{box-sizing:border-box;width:100%;border:1px solid #cbd4e9;border-radius:8px;background:#fff;color:#2b3552;padding:11px 12px;font:inherit;font-size:13px}
+.workshop-decision textarea{resize:vertical;min-height:72px}
+.workshop-decision small{font-size:11px;color:#42609d}
+@media(max-width:850px){.workshop-monitor-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.workshop-stages{display:flex;overflow-x:auto}.workshop-stages button{min-width:110px}.workshop-case-bar{grid-template-columns:minmax(90px,1fr) minmax(90px,1.3fr) 50px;font-size:10px;gap:6px}.workshop-case-chart{padding:15px 12px}.workshop-case-intro h4{font-size:17px}}

@@ -6,6 +6,7 @@ import {baselineStepCounts,baselineSignalIds,baselineSignalSummary} from '../src
 import {workshopGuidance} from '../src/workshopGuidance.js';
 import {stepMetricEvent} from '../src/experimentEvents.js';
 import {workshopCases} from '../src/workshopCases.js';
+import {monitoringCharts} from '../src/monitorCharts.js';
 
 test('each team has a distinct, complete simulated monitoring and result case',()=>{
   assert.deepEqual(Object.keys(workshopCases).sort(),workshopAreas.map(area=>area.id).sort());
@@ -19,6 +20,25 @@ test('each team has a distinct, complete simulated monitoring and result case',(
       assert.ok(values.every(value=>Number.isFinite(value)&&value>=0&&value<=study.chart.max));
     }
   }
+});
+
+test('monitoring charts cover assignment, exposure, identity, and team-specific signals',()=>{
+  for(const area of workshopAreas){
+    const charts=monitoringCharts(area.id,area.primary);
+    assert.ok(charts.length>=5);
+    assert.ok(charts.some(chart=>chart.title.includes('누적 배정')));
+    assert.ok(charts.some(chart=>chart.title.includes('배정 비율')));
+    assert.ok(charts.some(chart=>chart.title.includes('노출 사용자')));
+    assert.ok(charts.some(chart=>chart.title.includes('양쪽 실험안')));
+    assert.ok(charts.some(chart=>chart.title.includes(area.primary)));
+    for(const chart of charts){
+      const values=chart.kind==='lines'?chart.series.flatMap(series=>series.values):chart.kind==='trend'?chart.values:chart.rows.map(row=>row.value);
+      assert.ok(values.every(value=>Number.isFinite(value)&&value>=0&&value<=chart.max));
+    }
+  }
+  assert.equal(monitoringCharts('A','탐색 시작률')[3].values.at(-1),7.8);
+  assert.ok(monitoringCharts('B','호텔 목록 진입률')[1].rows[0].value>=60);
+  assert.equal(monitoringCharts('C','상품 상세 진입률')[2].series[1].values.reduce((a,b)=>a+b),238);
 });
 
 test('Statsig guidance maps each team to its actual target and baseline metric',()=>{

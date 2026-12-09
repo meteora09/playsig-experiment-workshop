@@ -15,6 +15,8 @@ Open `http://127.0.0.1:5173/`. Team links use `#/team/A` through `#/team/H`.
 
 Each team's **상황·단서** screen shows a 56-day synthetic baseline: daily visitor volume, a four-step funnel, and next-step entry rates for users who did or did not perform two observed actions. The charts are generated from `data/historical-baseline/daily-summary.csv`. They are examples for forming hypotheses, not experiment results or proof of causation.
 
+The **진행 점검** screen has seven-day synthetic charts for cumulative assignment, group balance, daily exposure, users who saw both variants, and the team's primary metric. Teams D, F, G, and H also have a downstream or segment chart. The case interpretation is behind a hint disclosure. On **결과 분석**, participants choose a decision and can write their reasoning; both are saved per team in localStorage. The example interpretation becomes available only after a choice. These workshop charts are not live Statsig results.
+
 The **지표 안내** screen names the Statsig metrics for scorecards and power analysis. Participants make experiment decisions in Statsig. The site sends workshop events through the public Statsig client SDK key when configured; it does not contain a server secret.
 
 ## Ready-to-run experiments

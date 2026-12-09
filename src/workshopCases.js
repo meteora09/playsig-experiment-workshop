@@ -13,7 +13,7 @@ export const workshopCases={
   },
   D:{
     monitor:{code:'guardrail-warning',title:'예약 시작은 늘지만 완료가 줄고 있어요',summary:'취소 조건을 가까이 보여준 뒤 최종 예약 완료 비율이 낮아졌습니다.',chart:{title:'중간 점검 · 예약 완료율',unit:'%',max:40,rows:[{label:'Control',value:29,tone:'control'},{label:'Treatment',value:20,tone:'danger'}]},reading:'1차 지표만 보지 말고 실제 예약 완료와 취소 조건 확인 흐름을 함께 살펴보세요.'},
-    result:{code:'guardrail-failed',title:'1차 지표가 올라도 보호 지표가 악화됐어요',decision:'출시 보류',chart:{title:'예약 여정의 두 지표',unit:'%',max:55,rows:[{label:'예약 시작 · Control',value:37,tone:'control'},{label:'예약 시작 · Treatment',value:46,tone:'treatment'},{label:'예약 완료 · Control',value:28,tone:'control'},{label:'예약 완료 · Treatment',value:21,tone:'danger'}]},facts:['예약 시작 +9%p','예약 완료 -7%p','완료율 보호 기준 미통과'],reading:'버튼 클릭은 늘었지만 최종 예약은 줄었습니다. 성공 지표가 좋아도 예약 완료를 해치므로 이 안을 그대로 출시하기 어렵습니다.',next:'취소 안내의 위치와 문구를 수정해 재실험'},
+    result:{code:'guardrail-failed',title:'1차 지표가 올라도 보호 지표가 악화됐어요',decision:'출시 보류',chart:{title:'예약 여정의 두 지표',unit:'%',max:55,rows:[{label:'예약 시작 · Control',value:37,tone:'control'},{label:'예약 시작 · Treatment',value:46,tone:'treatment'},{label:'예약 완료 · Control',value:28,tone:'control'},{label:'예약 완료 · Treatment',value:21,tone:'danger'}]},facts:['예약 시작 +9%p','예약 완료 -7%p','보호 기준: 완료율 하락 3%p 이내'],reading:'버튼 클릭은 늘었지만 최종 예약은 줄었습니다. 성공 지표가 좋아도 예약 완료를 해치므로 이 안을 그대로 출시하기 어렵습니다.',next:'취소 안내의 위치와 문구를 수정해 재실험'},
   },
   E:{
     monitor:{code:'novelty-decay',title:'첫날의 반응이 점점 약해져요',summary:'장르 바로가기에 대한 초기 관심이 며칠 만에 줄었습니다.',chart:{title:'일별 카테고리 진입률 차이',unit:'%p',max:10,kind:'trend',labels:['1일','2일','3일','4일','5일','6일','7일'],values:[9,8,6,4,2,1,1]},reading:'첫날 결과만 보고 종료하지 마세요. 새 화면에 대한 호기심인지 지속적인 개선인지 더 관찰해야 합니다.'},
