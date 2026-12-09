@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Search, Heart, ShoppingCart, UserRound, Clock3, Menu, ChevronDown, ChevronRight, ChevronLeft, X, MapPin, Star, CalendarDays, Users, Minus, Plus, Check, ArrowLeft, Sparkles, SlidersHorizontal, Building2, House, FerrisWheel, Ticket, Plane, Globe2, Camera, TrainFront, ShieldCheck, CreditCard, LogOut, Settings2, Bell, Info, RotateCcw} from 'lucide-react';
 import {categories, products, personas, money} from './data';
-import {evaluateTeam,logTeamEvent,statsigWorkshopConfig,trackBehavior,trackStorefrontEvent} from './statsigWorkshop';
+import {evaluateTeam,logTeamEvent,statsigWorkshopConfig,storefrontUserId,syncStatsigUser,trackBehavior,trackStorefrontEvent} from './statsigWorkshop';
 import {searchTag, detailTag, favoriteTag, cartIntroTag, checkoutIntroTags, bookingCompleteTags, signupTag} from './tagging';
 import BenefitsPage from './BenefitsPage';
 import TicketPage from './TicketPage';
@@ -13,6 +13,7 @@ import WorkshopLab from './WorkshopLab';
 import WorkshopJourney from './WorkshopJourney';
 import {WORKSHOP_KEY,getArm,loadWorkshop,workshopAreas} from './workshop';
 import {isDemoHotelEligible} from './hotelRoomExperiment';
+import {AUTH_SESSION_KEY,readAuthSession,isAuthSessionExpired,startAuthSession,clearAuthSession} from './authSession';
 import './style.css';
 
 const iconMap={Building2,House,FerrisWheel,Ticket,Plane,Globe2,Camera,TrainFront};
@@ -26,36 +27,59 @@ function switchIdentity(d,nextUserId,fresh=false){
  const nextJourney=fresh?emptyJourney():(journeys[nextKey]||emptyJourney());
  return {...d,...nextJourney,journeysByUser:{...journeys,[nextKey]:nextJourney},userId:nextUserId};
 }
-function load(){try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');return {...seeded,...saved,users:[...personas.map(p=>({...p,...(saved.users?.find(u=>u.id===p.id)||{}),email:p.email})),...(saved.users||[]).filter(u=>!personas.some(p=>p.id===u.id))]};}catch{return seeded}}
+function load(){try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');const session=readAuthSession();const restored={...seeded,...saved,users:[...personas.map(p=>({...p,...(saved.users?.find(u=>u.id===p.id)||{}),email:p.email})),...(saved.users||[]).filter(u=>!personas.some(p=>p.id===u.id))]};return switchIdentity(restored,session?.userId||null)}catch{return seeded}}
 function loadWorkshopRoute(){const state=loadWorkshop();const match=window.location.hash.match(/^#\/team\/([a-h])$/i);if(!match)return state;const id=match[1].toUpperCase();return {...state,selected:id,userId:state.selected===id?state.userId:`team-${id}-001`};}
 function App(){
  const [workshop,setWorkshop]=useState(loadWorkshopRoute); const [teamEvaluation,setTeamEvaluation]=useState(null); const workshopExposure=useRef('');
- const [db,setDb]=useState(load); const [page,setPage]=useState('workshop'); const [category,setCategory]=useState('all'); const [ticketGenre,setTicketGenre]=useState('all'); const [showMegaMenu,setShowMegaMenu]=useState(false); const [selected,setSelected]=useState(null); const [auth,setAuth]=useState(''); const [query,setQuery]=useState(''); const [searchText,setSearchText]=useState(''); const [sort,setSort]=useState('recommended'); const [qty,setQty]=useState(1); const [date,setDate]=useState(()=>new Date(Date.now()+86400000).toISOString().slice(0,10)); const [guests,setGuests]=useState(2); const [toast,setToast]=useState(''); const [banner,setBanner]=useState(0); const [checkoutStep,setCheckoutStep]=useState(0); const [pendingCheckout,setPendingCheckout]=useState(false); const [pendingCouponId,setPendingCouponId]=useState(null);
+ const [db,setDb]=useState(load); const dbRef=useRef(db); dbRef.current=db; const [page,setPage]=useState('workshop'); const [category,setCategory]=useState('all'); const [ticketGenre,setTicketGenre]=useState('all'); const [showMegaMenu,setShowMegaMenu]=useState(false); const [selected,setSelected]=useState(null); const [auth,setAuth]=useState(''); const [query,setQuery]=useState(''); const [searchText,setSearchText]=useState(''); const [sort,setSort]=useState('recommended'); const [qty,setQty]=useState(1); const [date,setDate]=useState(()=>new Date(Date.now()+86400000).toISOString().slice(0,10)); const [guests,setGuests]=useState(2); const [toast,setToast]=useState(''); const [banner,setBanner]=useState(0); const [checkoutStep,setCheckoutStep]=useState(0); const [pendingCheckout,setPendingCheckout]=useState(false); const [pendingCouponId,setPendingCouponId]=useState(null);
  const user=db.users.find(u=>u.id===db.userId); const cartProducts=db.cart.map(c=>({...products.find(p=>p.id===c.id),quantity:c.quantity})).filter(p=>p.id); const total=cartProducts.reduce((a,p)=>a+p.price*p.quantity,0);
  const workshopArea=workshopAreas.find(item=>item.id===workshop.selected)||workshopAreas[0];
  const workshopTarget=page==='journey';
- const workshopArm=workshop.preview==='auto'&&teamEvaluation?.key===`${workshopArea.id}:${workshop.userId}`&&teamEvaluation.arm?teamEvaluation.arm:getArm(workshop);
+ const experimentUserId=user?.id||workshop.userId.trim()||storefrontUserId(null);
+ const evaluationKey=`${workshopArea.id}:${experimentUserId}`;
+ const workshopArm=workshop.preview!=='auto'?workshop.preview:statsigWorkshopConfig.clientKey?(teamEvaluation?.key===evaluationKey?teamEvaluation.arm:null):getArm(workshop);
  const demoHotelEligible=page==='detail'&&isDemoHotelEligible(selected);
+ useEffect(()=>{if(statsigWorkshopConfig.clientKey)syncStatsigUser(experimentUserId).catch(error=>console.warn('Statsig 사용자 전환 실패',error))},[experimentUserId]);
  useEffect(()=>{localStorage.setItem(storageKey,JSON.stringify(db))},[db]);
  useEffect(()=>{localStorage.setItem(WORKSHOP_KEY,JSON.stringify(workshop))},[workshop]);
  useEffect(()=>{
+  const reconcile=()=>{
+   const session=readAuthSession();const previous=dbRef.current;
+   if(previous.userId===(session?.userId||null))return;
+   if(previous.userId&&!session&&isAuthSessionExpired()){const expiredUser=previous.users.find(item=>item.id===previous.userId);if(expiredUser)trackStorefrontEvent('session_expired',{},expiredUser);clearAuthSession()}
+   const next=switchIdentity(previous,session?.userId||null);dbRef.current=next;setDb(next);setTeamEvaluation(null);
+  };
+  const onStorage=event=>{
+   if(event.key!==AUTH_SESSION_KEY&&event.key!==storageKey)return;
+   const next=load();
+   if(next.userId&&!next.users.some(item=>item.id===next.userId))return;
+   dbRef.current=next;setDb(next);setTeamEvaluation(null);
+  };
+  window.addEventListener('storage',onStorage);
+  window.addEventListener('focus',reconcile);
+  document.addEventListener('visibilitychange',reconcile);
+  const timer=window.setInterval(reconcile,30000);
+  return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener('focus',reconcile);document.removeEventListener('visibilitychange',reconcile);window.clearInterval(timer)};
+ },[]);
+ useEffect(()=>{if(!user&&(page==='checkout'||page==='mypage'))setPage('home')},[db.userId,page]);
+ useEffect(()=>{
   if(!workshopTarget){workshopExposure.current='';return;}
   if(!workshop.userId.trim())return;
-  const key=`${workshopArea.id}:${workshop.userId}:${workshop.preview}`;
+  const key=`${workshopArea.id}:${experimentUserId}:${workshop.preview}`;
   if(workshopExposure.current===key)return;
   workshopExposure.current=key;
-  setWorkshop(previous=>({...previous,events:[{at:new Date().toISOString(),area:workshopArea.id,name:'journey_start',arm:workshopArm,userId:workshop.userId,previewMode:workshop.preview},...previous.events].slice(0,3000)}));
-  if(statsigWorkshopConfig.clientKey&&workshop.preview==='auto')logTeamEvent(workshopArea.id,workshop.userId,'journey_start',{arm:workshopArm}).catch(error=>console.warn('Statsig 이벤트 전송 실패',error));
- },[workshopTarget,workshopArea.id,workshop.userId,workshop.preview]);
+  setWorkshop(previous=>({...previous,events:[{at:new Date().toISOString(),area:workshopArea.id,name:'journey_start',arm:workshopArm,userId:experimentUserId,previewMode:workshop.preview},...previous.events].slice(0,3000)}));
+  if(statsigWorkshopConfig.clientKey&&workshop.preview==='auto')logTeamEvent(workshopArea.id,experimentUserId,'journey_start').catch(error=>console.warn('Statsig 이벤트 전송 실패',error));
+ },[workshopTarget,workshopArea.id,experimentUserId,workshop.preview]);
  useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3000);return()=>clearTimeout(t)}},[toast]);
  useEffect(()=>{if(!showMegaMenu)return;const onKeyDown=e=>{if(e.key==='Escape')setShowMegaMenu(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[showMegaMenu]);
  const update=(fn)=>setDb(prev=>typeof fn==='function'?fn(prev):{...prev,...fn});
  const patchWorkshop=patch=>{if(patch.selected)window.history.replaceState(null,'',`#/team/${patch.selected}`);setWorkshop(previous=>({...previous,...patch}));};
  const recordWorkshop=(name,metadata={})=>{
   if(!workshopTarget)return;
-  const event={at:new Date().toISOString(),area:workshopArea.id,name,arm:workshopArm,userId:workshop.userId,previewMode:workshop.preview,...metadata};
+  const event={at:new Date().toISOString(),area:workshopArea.id,name,arm:workshopArm,userId:experimentUserId,previewMode:workshop.preview,...metadata};
   setWorkshop(previous=>({...previous,events:[event,...previous.events].slice(0,3000)}));
-  if(statsigWorkshopConfig.clientKey&&workshop.preview==='auto')logTeamEvent(workshopArea.id,workshop.userId,name,{arm:workshopArm,...metadata}).catch(error=>console.warn('Statsig 이벤트 전송 실패',error));
+  if(statsigWorkshopConfig.clientKey&&workshop.preview==='auto')logTeamEvent(workshopArea.id,experimentUserId,name,metadata).catch(error=>console.warn('Statsig 이벤트 전송 실패',error));
  };
  const launchWorkshopArea=area=>{
   window.history.replaceState(null,'',`#/team/${area.id}`);
@@ -63,9 +87,10 @@ function App(){
   
   go('journey');
  };
- const evaluateWorkshopFocus=()=>{
-  if(!statsigWorkshopConfig.clientKey||workshop.preview!=='auto')return;
-  evaluateTeam(workshopArea.id,workshop.userId).then(value=>{if(value)setTeamEvaluation({key:`${workshopArea.id}:${workshop.userId}`,...value})}).catch(error=>console.warn('Statsig 평가 실패',error));
+ const evaluateWorkshopFocus=async()=>{
+  if(workshop.preview!=='auto'||!statsigWorkshopConfig.clientKey)return {arm:workshopArm||'control'};
+  try{const value=await evaluateTeam(workshopArea.id,experimentUserId);if(value)setTeamEvaluation({key:evaluationKey,...value});return value||{arm:'control'};}
+  catch(error){console.warn('Statsig 평가 실패',error);return {arm:'control',reason:'sdk_error'}};
  };
  const go=(next)=>{setShowMegaMenu(false);setPage(next);window.scrollTo({top:0,behavior:'smooth'})};
  const openProduct=(p)=>{recordWorkshop(workshopArea.id==='F'?'ticket_detail_open':'product_view',{product_id:p.id});trackBehavior(detailTag(p),user);setSelected(p);setQty(1);update(d=>({...d,recent:[p.id,...d.recent.filter(id=>id!==p.id)].slice(0,8)}));go('detail')};
@@ -80,11 +105,11 @@ function App(){
  const openCart=()=>{trackBehavior(cartIntroTag(cartProducts),user);go('cart')};
  const saveCoupon=(d,userId,couponId)=>({...d,couponsByUser:{...d.couponsByUser,[userId]:[...new Set([...(d.couponsByUser?.[userId]||[]),couponId])]}});
  const claimCoupon=(couponId)=>{if(!user){setPendingCouponId(couponId);setAuth('login');setToast('쿠폰을 받으려면 로그인해주세요');return}if((db.couponsByUser?.[user.id]||[]).includes(couponId)){setToast('이미 받은 쿠폰이에요');return}recordWorkshop('coupon_claim',{coupon_id:couponId});trackStorefrontEvent('coupon_claimed',{coupon_id:couponId},user);update(d=>saveCoupon(d,user.id,couponId));setToast('쿠폰을 받았어요')};
- const login=(account)=>{trackStorefrontEvent('login_completed',{persona:account.persona||'custom'},account);if(pendingCouponId)trackStorefrontEvent('coupon_claimed',{coupon_id:pendingCouponId},account);update(d=>{const signedIn=switchIdentity(d,account.id);const resumed=pendingCheckout&&!signedIn.cart.length&&selected?{...signedIn,cart:[{id:selected.id,quantity:qty}]}:signedIn;return pendingCouponId?saveCoupon(resumed,account.id,pendingCouponId):resumed});setAuth('');if(pendingCheckout){setPendingCheckout(false);checkoutIntroTags(cartProducts.length?cartProducts:[{...selected,quantity:qty}],date,guests).forEach(tag=>trackBehavior(tag,account));go('checkout')}setToast(pendingCouponId?'로그인하고 쿠폰을 받았어요':`${account.name}님, 환영합니다`);setPendingCouponId(null)};
- const logout=()=>{trackStorefrontEvent('logout_completed',{},user);update(d=>switchIdentity(d,null));go('home');setToast('로그아웃했어요')};
+ const login=(account)=>{startAuthSession(account.id);setTeamEvaluation(null);trackStorefrontEvent('login_completed',{persona:account.persona||'custom'},account);if(pendingCouponId)trackStorefrontEvent('coupon_claimed',{coupon_id:pendingCouponId},account);update(d=>{const signedIn=switchIdentity(d,account.id);const resumed=pendingCheckout&&!signedIn.cart.length&&selected?{...signedIn,cart:[{id:selected.id,quantity:qty}]}:signedIn;return pendingCouponId?saveCoupon(resumed,account.id,pendingCouponId):resumed});setAuth('');if(pendingCheckout){setPendingCheckout(false);checkoutIntroTags(cartProducts.length?cartProducts:[{...selected,quantity:qty}],date,guests).forEach(tag=>trackBehavior(tag,account));go('checkout')}setToast(pendingCouponId?'로그인하고 쿠폰을 받았어요':`${account.name}님, 환영합니다`);setPendingCouponId(null)};
+ const logout=()=>{trackStorefrontEvent('logout_completed',{},user);clearAuthSession();setTeamEvaluation(null);update(d=>switchIdentity(d,null));go('home');setToast('로그아웃했어요')};
  const book=()=>{recordWorkshop('booking_start',{product_id:selected?.id||cartProducts[0]?.id});if(!user){setPendingCheckout(true);setAuth('login');setToast('예약하려면 로그인해주세요');return}const items=page==='cart'?cartProducts:[{...selected,quantity:qty}];checkoutIntroTags(items,date,guests).forEach(tag=>trackBehavior(tag,user));setCheckoutStep(1);go('checkout')};
  const completeBooking=()=>{recordWorkshop('booking_complete');const items=page==='checkout'&&cartProducts.length?cartProducts:[{...selected,quantity:qty}]; const booking={id:`PLAYSIG${Date.now().toString().slice(-9)}`,userId:user.id,items:items.map(p=>({id:p.id,title:p.title,quantity:p.quantity,price:p.price})),date,guests,total:items.reduce((n,p)=>n+p.price*p.quantity,0),createdAt:new Date().toISOString(),status:'예약 확정'}; update(d=>({...d,cart:[],bookings:[booking,...d.bookings],users:d.users.map(u=>u.id===user.id?{...u,lifetimeSpend:u.lifetimeSpend+booking.total}:u)}));bookingCompleteTags(items,booking).forEach(tag=>trackBehavior(tag,user));setCheckoutStep(2);go('complete')};
- const signup=(account)=>{if(pendingCouponId)trackStorefrontEvent('coupon_claimed',{coupon_id:pendingCouponId},account);update(d=>{const signedUp=switchIdentity({...d,users:[...d.users,account]},account.id);const resumed=pendingCheckout&&!signedUp.cart.length&&selected?{...signedUp,cart:[{id:selected.id,quantity:qty}]}:signedUp;return pendingCouponId?saveCoupon(resumed,account.id,pendingCouponId):resumed});trackBehavior(signupTag(account.signupDate),account);setAuth('');if(pendingCheckout){setPendingCheckout(false);checkoutIntroTags(cartProducts.length?cartProducts:[{...selected,quantity:qty}],date,guests).forEach(tag=>trackBehavior(tag,account));go('checkout')}setToast(pendingCouponId?'가입하고 쿠폰을 받았어요':'회원가입이 완료되었어요');setPendingCouponId(null)};
+ const signup=(account)=>{startAuthSession(account.id);setTeamEvaluation(null);trackStorefrontEvent('login_completed',{method:'signup'},account);if(pendingCouponId)trackStorefrontEvent('coupon_claimed',{coupon_id:pendingCouponId},account);update(d=>{const signedUp=switchIdentity({...d,users:[...d.users,account]},account.id);const resumed=pendingCheckout&&!signedUp.cart.length&&selected?{...signedUp,cart:[{id:selected.id,quantity:qty}]}:signedUp;return pendingCouponId?saveCoupon(resumed,account.id,pendingCouponId):resumed});trackBehavior(signupTag(account.signupDate),account);setAuth('');if(pendingCheckout){setPendingCheckout(false);checkoutIntroTags(cartProducts.length?cartProducts:[{...selected,quantity:qty}],date,guests).forEach(tag=>trackBehavior(tag,account));go('checkout')}setToast(pendingCouponId?'가입하고 쿠폰을 받았어요':'회원가입이 완료되었어요');setPendingCouponId(null)};
  const visible=useMemo(()=>{let arr=products.filter(p=>(category==='all'||p.category===category)&&(!searchText||`${p.title} ${p.subtitle} ${p.region}`.toLowerCase().includes(searchText.toLowerCase())));if(sort==='price')arr=[...arr].sort((a,b)=>a.price-b.price);if(sort==='rating')arr=[...arr].sort((a,b)=>b.rating-a.rating);return arr},[category,searchText,sort]);
  const sectionTitle=category==='all'?'전체 상품':categories.find(c=>c.id===category)?.label;
  const latestBooking=db.bookings.find(b=>b.userId===user?.id);
@@ -94,8 +119,8 @@ function App(){
   <div className="topbar"><div className="shell topbar-inner"><span>여행과 공연을 한 곳에서, PLAYSIG</span><span className="topbar-right">PLAYSIG · 실험 워크샵 목업</span></div></div>
   <header className="header"><div className="shell header-main"><button className="logo" onClick={()=>go('home')} aria-label="홈으로">PLAYSIG<span className="logo-dot">.</span></button><form className="header-search" onSubmit={doSearch}><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="어디로 떠나고 싶으세요?" aria-label="상품 검색"/><button type="submit">검색</button></form><div className="header-actions"><button onClick={()=>go('recent')}><Clock3/><span>최근 본 상품</span></button><button onClick={()=>go('wish')}><Heart/><span>찜</span>{db.wishes.length>0&&<em>{db.wishes.length}</em>}</button><button onClick={openCart}><ShoppingCart/><span>장바구니</span>{db.cart.length>0&&<em>{db.cart.length}</em>}</button><button onClick={()=>user?go('mypage'):setAuth('login')}><UserRound/><span>{user?'마이':'로그인'}</span></button></div></div><nav className="shell nav"><button className={showMegaMenu?'mega-active':''} aria-expanded={showMegaMenu} aria-controls="mega-menu" onClick={()=>setShowMegaMenu(v=>!v)}><Menu size={20}/> 전체 카테고리</button><span className="nav-divider"/><button className={page==='home'?'active':''} onClick={()=>go('home')}>홈</button><button className={page==='ticket'?'active':''} onClick={openTicketHome}>티켓</button><button onClick={()=>{setCategory('all');go('promo')}}>특가</button><button className={page==='benefits'?'active':''} onClick={()=>go('benefits')}>쿠폰·혜택</button><button className={page==='workshop'?'active':''} onClick={()=>go('workshop')}>실험 워크샵</button></nav>{showMegaMenu&&<MegaMenu onSelect={selectMegaItem}/>}</header>{showMegaMenu&&<button className="mega-dismiss" aria-label="전체 카테고리 닫기" onClick={()=>setShowMegaMenu(false)}/>}
   <main>
-   {page==='workshop'&&<WorkshopLab workshop={workshop} effectiveArm={workshopArm} statsigStatus={statsigWorkshopConfig.clientKey?(teamEvaluation?.key===`${workshopArea.id}:${workshop.userId}`?(teamEvaluation.group?'실험 평가 완료':'SDK 준비 · 실험 미설정'):'클라이언트 키 설정됨'):'미연결 · 로컬 실습'} onPatch={patchWorkshop} onLaunch={launchWorkshopArea}/>}
-   {page==='journey'&&<WorkshopJourney key={`${workshopArea.id}:${workshop.userId}`} area={workshopArea} arm={workshopArm} userId={workshop.userId} draft={workshop.drafts?.[workshopArea.id]} onEvent={recordWorkshop} onFocus={evaluateWorkshopFocus} onBack={()=>go('workshop')} onFinish={()=>{setWorkshop(previous=>({...previous,step:'analyze'}));go('workshop')}}/>}
+   {page==='workshop'&&<WorkshopLab workshop={workshop} effectiveArm={workshopArm} activeUserId={experimentUserId} signedIn={!!user} statsigStatus={statsigWorkshopConfig.clientKey?(teamEvaluation?.key===evaluationKey?(teamEvaluation.group?'실험 평가 완료':'SDK 준비 · 실험 미설정'):'클라이언트 키 설정됨'):'미연결 · 로컬 실습'} onPatch={patchWorkshop} onLaunch={launchWorkshopArea}/>}
+   {page==='journey'&&<WorkshopJourney key={`${workshopArea.id}:${experimentUserId}:${workshop.preview}`} area={workshopArea} arm={workshopArm} userId={experimentUserId} draft={workshop.drafts?.[workshopArea.id]} onEvent={recordWorkshop} onFocus={evaluateWorkshopFocus} onBack={()=>go('workshop')} onFinish={()=>{setWorkshop(previous=>({...previous,step:'analyze'}));go('workshop')}}/>}
    {page==='home'&&<><section className="hero shell"><div className={`hero-panel hero-${banner}`} style={{backgroundImage:`url(${import.meta.env.BASE_URL}media/${["photo-1533105079780-92b9be482077.jpg","photo-1476514525535-07fb3b4ae5f1.jpg","photo-1503095396549-807759245b35.jpg"][banner]})`}}><div className="hero-content"><span className="hero-pill">{['PLAYSIG ONLY','WEEKEND PICK','TICKET SPECIAL'][banner]}</span><h1>{['쉬는 날의 기대가\n여행이 되는 순간','이번 주말,\n어디에서 놀까요?','오늘의 설렘을\n미리 예약하세요'][banner]}</h1><p>{['숙소부터 공연까지, 즐거움의 모든 순간을 PLAYSIG에서','가까운 쉼부터 멀리 떠나는 여행까지','취향에 맞는 공연과 여행을 한 번에'][banner]}</p><button className="hero-cta" onClick={()=>chooseCategory(banner===2?'ticket':'hotel')}>지금 둘러보기 <ChevronRight size={18}/></button></div><div className="hero-controls"><button aria-label="이전 배너" onClick={()=>setBanner((banner+2)%3)}><ChevronLeft/></button><span>{banner+1} / 3</span><button aria-label="다음 배너" onClick={()=>setBanner((banner+1)%3)}><ChevronRight/></button></div></div></section>
     <section className="shell notice"><span className="notice-tag">공지</span><span>실험 워크샵 목업입니다. 예약과 실습 기록은 이 브라우저에만 저장됩니다.</span><ChevronRight size={17}/></section>
     <section className="shell category-section"><div className="category-grid">{categories.map(c=>{const Icon=iconMap[c.icon];return <button key={c.id} onClick={()=>chooseCategory(c.id)}><span className={`category-icon ${c.id}`}><Icon size={27} strokeWidth={1.9}/></span><span>{c.label}</span></button>})}</div></section>

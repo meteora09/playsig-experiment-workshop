@@ -54,10 +54,16 @@ export function funnelCounts(events,areaId){
   const scenario=journeyScenarios[areaId];
   if(!scenario)return null;
   const counts={control:scenario.steps.map(()=>new Set()),treatment:scenario.steps.map(()=>new Set())};
+  const assigned=new Map();
   for(const event of events){
-    if(event.area!==areaId||event.name!=='funnel_step_view'||event.previewMode!=='auto'||!counts[event.arm])continue;
+    if(event.area===areaId&&event.name==='funnel_step_view'&&event.previewMode==='auto'&&event.step_id===scenario.steps[scenario.focus].id&&counts[event.arm])assigned.set(event.userId,event.arm);
+  }
+  for(const event of events){
+    if(event.area!==areaId||event.name!=='funnel_step_view'||event.previewMode!=='auto')continue;
+    const arm=counts[event.arm]?event.arm:assigned.get(event.userId);
+    if(!counts[arm])continue;
     const index=scenario.steps.findIndex(step=>step.id===event.step_id);
-    if(index>=0)counts[event.arm][index].add(event.userId);
+    if(index>=0)counts[arm][index].add(event.userId);
   }
   return {control:counts.control.map(set=>set.size),treatment:counts.treatment.map(set=>set.size)};
 }

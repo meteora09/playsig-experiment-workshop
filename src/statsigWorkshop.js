@@ -1,4 +1,5 @@
 // Each team owns one Statsig experiment. No client key means local-only rehearsal.
+import {stepMetricEvent} from './experimentEvents';
 export const statsigWorkshopConfig={
   clientKey:import.meta.env.VITE_STATSIG_CLIENT_KEY||'',
   environment:import.meta.env.VITE_STATSIG_ENVIRONMENT||'production',
@@ -42,16 +43,21 @@ export async function evaluateTeam(areaId,userId){
     const experiment=sdk.getExperiment(experimentKey(areaId));
     const experience=experiment.get('experience','control');
     const group=experiment.groupName||'';
-    return {arm:group?(experience==='treatment'?'treatment':'control'):null,group,reason:experiment.details?.reason||''};
+    return {arm:group?(experience==='treatment'?'treatment':'control'):'control',group,reason:experiment.details?.reason||''};
   });
 }
 
 export async function logTeamEvent(areaId,userId,eventName,metadata={}){
   return withUser(userId,sdk=>{
     sdk.logEvent({eventName,value:areaId,metadata:{team_id:areaId,...metadata}});
+    if(eventName==='funnel_step_view'&&Number.isInteger(metadata.step_index)&&metadata.step_id){
+      sdk.logEvent({eventName:stepMetricEvent(areaId,metadata.step_index,metadata.step_id),metadata:{team_id:areaId,step_id:metadata.step_id}});
+    }
     return true;
   });
 }
+
+export async function syncStatsigUser(userId){return withUser(userId,()=>true);}
 
 export async function trackBehavior(tag,user){
   if(!tag)return false;

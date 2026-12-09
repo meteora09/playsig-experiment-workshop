@@ -4,11 +4,13 @@ import {assignedArm,resultSummary,workshopAreas} from '../src/workshop.js';
 import {funnelCounts,journeyScenarios,stepDropoff} from '../src/journeys.js';
 import {baselineStepCounts,baselineSignalIds,baselineSignalSummary} from '../src/baseline.js';
 import {workshopGuidance} from '../src/workshopGuidance.js';
+import {stepMetricEvent} from '../src/experimentEvents.js';
 
 test('Statsig guidance maps each team to its actual target and baseline metric',()=>{
   for(const [area,scenario] of Object.entries(journeyScenarios)){
     const guide=workshopGuidance(area);
     assert.equal(guide.primaryMetric,`playsig_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
+    assert.equal(stepMetricEvent(area,scenario.success,scenario.steps[scenario.success].id),guide.primaryMetric);
     assert.equal(guide.powerMetric,`playsig_baseline_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
     assert.ok(guide.populationFilter.includes(`step_id=${scenario.steps[scenario.focus].id}`));
   }
@@ -67,4 +69,12 @@ test('local funnel counts unique auto assigned users and excludes QA previews',(
   assert.deepEqual(result.control,[1,1,0,0]);
   assert.deepEqual(result.treatment,[0,0,0,0]);
   assert.ok(Math.abs(stepDropoff([10,7,4,2],1)-0.3)<1e-10);
+});
+
+test('screens before experiment exposure retain the eventual assigned arm',()=>{
+  const events=[
+    {area:'D',name:'funnel_step_view',step_id:'detail',arm:null,userId:'poc-new',previewMode:'auto'},
+    {area:'D',name:'funnel_step_view',step_id:'rooms',arm:'treatment',userId:'poc-new',previewMode:'auto'},
+  ];
+  assert.deepEqual(funnelCounts(events,'D').treatment,[1,1,0,0]);
 });
