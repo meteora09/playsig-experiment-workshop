@@ -5,6 +5,21 @@ import {funnelCounts,journeyScenarios,stepDropoff} from '../src/journeys.js';
 import {baselineStepCounts,baselineSignalIds,baselineSignalSummary} from '../src/baseline.js';
 import {workshopGuidance} from '../src/workshopGuidance.js';
 import {stepMetricEvent} from '../src/experimentEvents.js';
+import {workshopCases} from '../src/workshopCases.js';
+
+test('each team has a distinct, complete simulated monitoring and result case',()=>{
+  assert.deepEqual(Object.keys(workshopCases).sort(),workshopAreas.map(area=>area.id).sort());
+  for(const phase of ['monitor','result']){
+    assert.equal(new Set(workshopAreas.map(area=>workshopCases[area.id][phase].code)).size,8);
+    for(const area of workshopAreas){
+      const study=workshopCases[area.id][phase];
+      assert.ok(study.title&&study.reading&&study.chart.title);
+      const values=study.chart.kind==='trend'?study.chart.values:study.chart.rows.map(row=>row.value);
+      assert.ok(values.length>=2);
+      assert.ok(values.every(value=>Number.isFinite(value)&&value>=0&&value<=study.chart.max));
+    }
+  }
+});
 
 test('Statsig guidance maps each team to its actual target and baseline metric',()=>{
   for(const [area,scenario] of Object.entries(journeyScenarios)){
