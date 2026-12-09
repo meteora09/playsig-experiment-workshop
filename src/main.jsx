@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Search, Heart, ShoppingCart, UserRound, Clock3, Menu, ChevronDown, ChevronRight, ChevronLeft, X, MapPin, Star, CalendarDays, Users, Minus, Plus, Check, ArrowLeft, Sparkles, SlidersHorizontal, Building2, House, FerrisWheel, Ticket, Plane, Globe2, Camera, TrainFront, ShieldCheck, CreditCard, LogOut, Settings2, Bell, Info, RotateCcw} from 'lucide-react';
 import {categories, products, personas, money} from './data';
-import {evaluateTeam,logTeamEvent,statsigWorkshopConfig,storefrontUserId,syncStatsigUser,trackBehavior,trackStorefrontEvent} from './statsigWorkshop';
+import {evaluateSmokeTest,evaluateTeam,logSmokeClick,logTeamEvent,statsigWorkshopConfig,storefrontUserId,syncStatsigUser,trackBehavior,trackStorefrontEvent} from './statsigWorkshop';
 import {searchTag, detailTag, favoriteTag, cartIntroTag, checkoutIntroTags, bookingCompleteTags, signupTag} from './tagging';
 import BenefitsPage from './BenefitsPage';
 import TicketPage from './TicketPage';
@@ -33,7 +33,7 @@ function load(){try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}
 function loadWorkshopRoute(){const state=loadWorkshop();const match=window.location.hash.match(/^#\/team\/([a-h])$/i);if(!match)return state;const id=match[1].toUpperCase();return {...state,selected:id,userId:state.selected===id?state.userId:''};}
 function App(){
  const [workshop,setWorkshop]=useState(loadWorkshopRoute); const [teamEvaluation,setTeamEvaluation]=useState(null); const workshopExposure=useRef('');
- const [db,setDb]=useState(load); const dbRef=useRef(db); dbRef.current=db; const [page,setPage]=useState('workshop'); const [category,setCategory]=useState('all'); const [ticketGenre,setTicketGenre]=useState('all'); const [showMegaMenu,setShowMegaMenu]=useState(false); const [selected,setSelected]=useState(null); const [auth,setAuth]=useState(''); const [query,setQuery]=useState(''); const [searchText,setSearchText]=useState(''); const [sort,setSort]=useState('recommended'); const [qty,setQty]=useState(1); const [date,setDate]=useState(()=>new Date(Date.now()+86400000).toISOString().slice(0,10)); const [guests,setGuests]=useState(2); const [toast,setToast]=useState(''); const [banner,setBanner]=useState(0); const [checkoutStep,setCheckoutStep]=useState(0); const [pendingCheckout,setPendingCheckout]=useState(false); const [pendingCouponId,setPendingCouponId]=useState(null);
+ const [db,setDb]=useState(load); const dbRef=useRef(db); dbRef.current=db; const [page,setPage]=useState(()=>new URLSearchParams(window.location.search).has('smoke')?'home':'workshop'); const [category,setCategory]=useState('all'); const [ticketGenre,setTicketGenre]=useState('all'); const [showMegaMenu,setShowMegaMenu]=useState(false); const [selected,setSelected]=useState(null); const [auth,setAuth]=useState(''); const [query,setQuery]=useState(''); const [searchText,setSearchText]=useState(''); const [sort,setSort]=useState('recommended'); const [qty,setQty]=useState(1); const [date,setDate]=useState(()=>new Date(Date.now()+86400000).toISOString().slice(0,10)); const [guests,setGuests]=useState(2); const [toast,setToast]=useState(''); const [banner,setBanner]=useState(0); const [checkoutStep,setCheckoutStep]=useState(0); const [pendingCheckout,setPendingCheckout]=useState(false); const [pendingCouponId,setPendingCouponId]=useState(null); const [smokeEvaluation,setSmokeEvaluation]=useState(null);
  const [hotelStage,setHotelStage]=useState('region'); const [hotelRoomsOpen,setHotelRoomsOpen]=useState(false); const [couponDetailId,setCouponDetailId]=useState(null); const [storefrontQa,setStorefrontQa]=useState({}); const [storefrontEvaluation,setStorefrontEvaluation]=useState(null); const [storefrontOverrideId,setStorefrontOverrideId]=useState('');
  const [activeWorkshopTeam,setActiveWorkshopTeam]=useState(()=>window.location.hash.match(/^#\/team\/([a-h])$/i)?.[1].toUpperCase()||localStorage.getItem('playsig-active-team-v1')||null);
  const user=db.users.find(u=>u.id===db.userId); const cartProducts=db.cart.map(c=>({...products.find(p=>p.id===c.id),quantity:c.quantity})).filter(p=>p.id); const total=cartProducts.reduce((a,p)=>a+p.price*p.quantity,0);
@@ -44,6 +44,9 @@ function App(){
  const workshopArm=workshop.preview!=='auto'?workshop.preview:statsigWorkshopConfig.clientKey?(teamEvaluation?.key===evaluationKey?teamEvaluation.arm:null):getArm(workshop);
  const demoHotelEligible=page==='detail'&&isDemoHotelEligible(selected);
  const realUserId=user?.id||storefrontOverrideId||storefrontUserId(null);
+ const smokeParams=new URLSearchParams(window.location.search);
+ const smokeEnabled=smokeParams.has('smoke');
+ const smokeUserId=smokeParams.get('smoke_user')||realUserId;
  const behaviorUser=user|| (storefrontOverrideId?{id:storefrontOverrideId}:null);
  const candidateArea=activeStorefrontArea({page,category,ticketGenre,selected,hotelStage,hotelRoomsOpen,couponDetailId,checkoutStep});
  const activeArea=!activeWorkshopTeam||candidateArea===activeWorkshopTeam?candidateArea:null;
@@ -53,6 +56,13 @@ function App(){
  const storefrontReady=!activeArea||!!storefrontArm;
  const treatment=area=>activeArea===area&&storefrontArm==='treatment';
  useEffect(()=>{if(statsigWorkshopConfig.clientKey)syncStatsigUser(realUserId).catch(error=>console.warn('Statsig 사용자 전환 실패',error))},[realUserId]);
+ useEffect(()=>{
+  if(!smokeEnabled||page!=='home')return;
+  let current=true;
+  setSmokeEvaluation(null);
+  evaluateSmokeTest(smokeUserId).then(result=>{if(current)setSmokeEvaluation(result?{...result,userId:smokeUserId}:null)}).catch(error=>console.warn('Statsig 스모크 실험 평가 실패',error));
+  return()=>{current=false};
+ },[smokeEnabled,page,smokeUserId]);
  useEffect(()=>{
   if(!activeArea||activeQaArm)return;
   let current=true;
@@ -170,6 +180,7 @@ function App(){
    {page==='workshop'&&<WorkshopLab workshop={workshop} effectiveArm={workshopArm} activeUserId={user?.id||workshop.userId.trim()||realUserId} signedIn={!!user} statsigStatus={statsigWorkshopConfig.clientKey?(teamEvaluation?.key===evaluationKey?(teamEvaluation.group?'실험 평가 완료':'SDK 준비 · 실험 미설정'):'클라이언트 키 설정됨'):'미연결 · 로컬 실습'} onPatch={patchWorkshop} onLaunch={launchWorkshopArea}/>}
    {page==='journey'&&<WorkshopJourney key={`${workshopArea.id}:${experimentUserId}`} area={workshopArea} arm={workshopArm} userId={experimentUserId} previewMode={workshop.preview} onQaToggle={toggleWorkshopQa} onEvent={recordWorkshop} onFocus={evaluateWorkshopFocus} onBack={()=>go('workshop')} onFinish={()=>{setWorkshop(previous=>({...previous,step:'analyze'}));go('workshop')}}/>}
    {page==='home'&&<><section className="hero shell"><div className={`hero-panel hero-${banner}`} style={{backgroundImage:`url(${import.meta.env.BASE_URL}media/${["photo-1533105079780-92b9be482077.jpg","photo-1476514525535-07fb3b4ae5f1.jpg","photo-1503095396549-807759245b35.jpg"][banner]})`}}><div className="hero-content"><span className="hero-pill">{['PLAYSIG ONLY','WEEKEND PICK','TICKET SPECIAL'][banner]}</span><h1>{['쉬는 날의 기대가\n여행이 되는 순간','이번 주말,\n어디에서 놀까요?','오늘의 설렘을\n미리 예약하세요'][banner]}</h1><p>{['숙소부터 공연까지, 즐거움의 모든 순간을 PLAYSIG에서','가까운 쉼부터 멀리 떠나는 여행까지','취향에 맞는 공연과 여행을 한 번에'][banner]}</p><button className="hero-cta" onClick={()=>chooseCategory(banner===2?'ticket':'hotel')}>지금 둘러보기 <ChevronRight size={18}/></button></div><div className="hero-controls"><button aria-label="이전 배너" onClick={()=>setBanner((banner+2)%3)}><ChevronLeft/></button><span>{banner+1} / 3</span><button aria-label="다음 배너" onClick={()=>setBanner((banner+1)%3)}><ChevronRight/></button></div></div></section>
+    {smokeEnabled&&<section className={`shell smoke-panel ${smokeEvaluation?.arm==='treatment'?'treatment':'control'}`} aria-label="Statsig 스모크 실험 화면"><small>STATSIG PRODUCTION SMOKE TEST</small><h2>{smokeEvaluation?.group?(smokeEvaluation.arm==='treatment'?'빠른 탐색 실험안':'기본 탐색 실험안'):smokeEvaluation?'실험이 아직 시작되지 않았습니다':'실험 배정을 확인하는 중입니다'}</h2><p>배정: <strong>{smokeEvaluation?.group||'대기 중'}</strong> · User ID: <code>{smokeUserId}</code></p><button disabled={!smokeEvaluation?.group} onClick={()=>logSmokeClick(smokeUserId,smokeEvaluation.arm).then(()=>setToast('Statsig 테스트 클릭 이벤트를 전송했어요')).catch(error=>console.warn('Statsig 테스트 클릭 전송 실패',error))}>{smokeEvaluation?.arm==='treatment'?'빠르게 탐색하기':'기본으로 탐색하기'}</button></section>}
     {treatment('A')&&<div className="shell"><StorefrontTreatment area="A" onAction={chooseCategory}/></div>}
     <section className="shell notice"><span className="notice-tag">공지</span><span>실험 워크샵 목업입니다. 예약과 실습 기록은 이 브라우저에만 저장됩니다.</span><ChevronRight size={17}/></section>
     <section className="shell category-section"><div className="category-grid">{categories.map(c=>{const Icon=iconMap[c.icon];return <button key={c.id} onClick={()=>chooseCategory(c.id)}><span className={`category-icon ${c.id}`}><Icon size={27} strokeWidth={1.9}/></span><span>{c.label}</span></button>})}</div></section>

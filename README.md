@@ -32,7 +32,7 @@ The eight Statsig experiments `playsig_workshop_team_a` through `playsig_worksho
 | G | Coupon detail | Coupon use steps |
 | H | Final booking review | Booking summary prompt |
 
-For the published Pages build, use the `development` Statsig environment. Participants can test the prepared screens now; the workshop owner can launch an experiment in Statsig when ready. If changing environments, update the Pages build configuration as well.
+The published Pages build sends Statsig events in the `production` environment. The eight team experiments still need to be started in Statsig before they can assign production visitors. A separate smoke experiment is evaluated only on the home page when the URL contains `?smoke=1`; use `?smoke=1&smoke_user=playsig-smoke-001` to test a synthetic User ID. The local `.env.local` may use `development` for rehearsal.
 
 Signed-in accounts use their account ID for experiment evaluation and events. Logged-out visitors use a stable browser guest ID, or the optional User ID entered on the workshop QA screen. Login, signup with automatic login, logout, and cross-tab changes switch the active Statsig user. Mock login sessions expire after eight hours and are rechecked on tab focus, visibility changes, and every 30 seconds. Open tabs share the same session through localStorage.
 

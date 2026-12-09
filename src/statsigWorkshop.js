@@ -27,6 +27,7 @@ export function storefrontUserId(user){
 }
 
 export const experimentKey=areaId=>`${statsigWorkshopConfig.prefix}${areaId.toLowerCase()}`;
+export const smokeExperimentKey='playsig_workshop_smoke_test';
 
 async function withUser(userId,operation){
   if(!statsigWorkshopConfig.clientKey)return null;
@@ -54,6 +55,22 @@ export async function evaluateTeam(areaId,userId){
     const experience=experiment.get('experience','control');
     const group=experiment.groupName||'';
     return {arm:group?(experience==='treatment'?'treatment':'control'):'control',group,reason:experiment.details?.reason||''};
+  });
+}
+
+export async function evaluateSmokeTest(userId){
+  return withUser(userId,sdk=>{
+    const experiment=sdk.getExperiment(smokeExperimentKey);
+    const experience=experiment.get('experience','control');
+    return {arm:experience==='treatment'?'treatment':'control',group:experiment.groupName||'',reason:experiment.details?.reason||''};
+  });
+}
+
+export async function logSmokeClick(userId,arm){
+  return withUser(userId,async sdk=>{
+    sdk.logEvent({eventName:'playsig_smoke_cta_clicked',metadata:{experiment:smokeExperimentKey,variant:arm}});
+    await sdk.flush();
+    return true;
   });
 }
 
