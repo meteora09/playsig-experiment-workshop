@@ -19,13 +19,24 @@ The **지표 안내** screen names the Statsig metrics for scorecards and power 
 
 ## Ready-to-run experiments
 
-The eight Statsig experiments `playsig_workshop_team_a` through `playsig_workshop_team_h` are already wired to the four-step workshop journeys. Each has a Control and Treatment group with the `experience` parameter set to `control` or `treatment`. The changed screen is rendered only after its Statsig evaluation completes; reading the experiment on that screen records exposure. The app also emits the exact `playsig_<team>_step_<number>_<step>` events used by each scorecard. Manual Control/Treatment previews are for QA and do not send workshop events or experiment exposures.
+The eight Statsig experiments `playsig_workshop_team_a` through `playsig_workshop_team_h` are wired to the normal PLAYSIG storefront. Each has a Control and Treatment group with the `experience` parameter set to `control` or `treatment`. The experiment is evaluated on its actual focus screen, and the site emits the exact `playsig_<team>_step_<number>_<step>` events used by each scorecard as the user continues through the storefront. Selecting a team in the workshop limits experiment evaluation and funnel events to that team's area.
+
+| Team | Actual focus screen | Treatment |
+| --- | --- | --- |
+| A | Home | Hotel and ticket shortcuts |
+| B | Hotel region selection | Popular region shortcuts |
+| C | Hotel results | Price and rating sort shortcuts |
+| D | Hotel room comparison | Cancellation terms prompt |
+| E | Ticket home | Genre shortcuts |
+| F | Ticket genre results | Ranking and discount shortcuts |
+| G | Coupon detail | Coupon use steps |
+| H | Final booking review | Booking summary prompt |
 
 For the published Pages build, use the `development` Statsig environment. Participants can test the prepared screens now; the workshop owner can launch an experiment in Statsig when ready. If changing environments, update the Pages build configuration as well.
 
-Signed-in accounts use their account ID for experiment evaluation and events. Logged-out workshop visitors use the User ID entered on the QA screen. Login, signup with automatic login, logout, and cross-tab changes switch the active Statsig user. Mock login sessions expire after eight hours and are rechecked on tab focus, visibility changes, and every 30 seconds. Open tabs share the same session through localStorage.
+Signed-in accounts use their account ID for experiment evaluation and events. Logged-out visitors use a stable browser guest ID, or the optional User ID entered on the workshop QA screen. Login, signup with automatic login, logout, and cross-tab changes switch the active Statsig user. Mock login sessions expire after eight hours and are rechecked on tab focus, visibility changes, and every 30 seconds. Open tabs share the same session through localStorage.
 
-To compare variants without adding Statsig exposures, choose **Control 강제 미리보기** on the QA screen before opening the journey. The small three-dot button beside the team name then switches the current screen between Control and Treatment without restarting its steps. These manual QA views do not send workshop events to Statsig. An automatic journey that was already opened may have recorded its initial experiment exposure before switching to QA mode.
+To compare variants without adding Statsig exposures, choose **Control 강제 미리보기** on the workshop QA screen before opening the storefront. The small three-dot button at the bottom right of each focus screen switches between Control and Treatment. Manual QA records local debug steps, but does not send them or experiment exposures to Statsig. An automatically assigned focus screen may already have recorded its exposure before switching to QA mode.
 
 ## Deploy
 

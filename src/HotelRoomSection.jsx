@@ -4,7 +4,7 @@ import {money} from './data';
 import {demoRooms, lowestEligibleRoom} from './hotelRoomExperiment';
 import './hotel-room.css';
 
-export default function HotelRoomSection({product, guests, showSummary}) {
+export default function HotelRoomSection({product, guests, showSummary, showCancellation = false}) {
   const rooms = useMemo(() => demoRooms(product, guests), [product, guests]);
   const cheapest = lowestEligibleRoom(rooms);
   const jumpToRooms = () => document.getElementById('hotel-room-list')?.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -16,7 +16,7 @@ export default function HotelRoomSection({product, guests, showSummary}) {
     </div>}
     <div id="hotel-room-list" className="hotel-room-list">
       {rooms.map(room => <article className="hotel-room-option" key={room.id}>
-        <div><strong>{room.name}</strong><span>최대 {room.capacity}명 · {room.cancellation}</span></div>
+        <div><strong>{room.name}</strong><span>최대 {room.capacity}명 · {showCancellation ? ({standard:'이용일 전날 18:00까지 무료 취소',deluxe:'이용일 2일 전까지 무료 취소',family:'이용일 3일 전까지 무료 취소'}[room.id]) : room.cancellation}</span></div>
         <div className="hotel-room-option-price"><strong>{money(room.price)}</strong><span>{room.eligible ? '예시 객실' : '선택 인원 초과'}</span></div>
       </article>)}
     </div>
