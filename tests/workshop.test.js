@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {assignedArm,resultSummary,workshopAreas} from '../src/workshop.js';
 import {funnelCounts,journeyScenarios,stepDropoff} from '../src/journeys.js';
 import {baselineStepCounts,baselineSignalIds,baselineSignalSummary} from '../src/baseline.js';
-import {workshopGuidance} from '../src/workshopGuidance.js';
+import {workshopGuidance,workshopMetricCandidates} from '../src/workshopGuidance.js';
 import {stepMetricEvent} from '../src/experimentEvents.js';
 import {workshopCases} from '../src/workshopCases.js';
 import {monitoringCharts} from '../src/monitorCharts.js';
@@ -44,12 +44,14 @@ test('monitoring charts cover assignment, exposure, identity, and team-specific 
 test('Statsig guidance maps each team to its actual target and baseline metric',()=>{
   for(const [area,scenario] of Object.entries(journeyScenarios)){
     const guide=workshopGuidance(area);
-    assert.equal(guide.primaryMetric,`playsig_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
-    assert.equal(stepMetricEvent(area,scenario.success,scenario.steps[scenario.success].id),guide.primaryMetric);
+    const candidates=workshopMetricCandidates(area);
+    assert.equal(candidates.length,4);
+    assert.equal(candidates[scenario.success].name,`playsig_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
+    assert.ok(candidates.every((candidate,index)=>candidate.eventName==='funnel_step_view'&&candidate.teamId===area&&candidate.stepId===scenario.steps[index].id));
+    assert.equal(stepMetricEvent(area,scenario.success,scenario.steps[scenario.success].id),candidates[scenario.success].name);
     assert.equal(guide.powerMetric,`playsig_baseline_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
     assert.ok(guide.populationFilter.includes(`step_id=${scenario.steps[scenario.focus].id}`));
   }
-  assert.equal(workshopGuidance('H').guardrailMetric,null);
 });
 
 test('baseline worksheet data matches each team funnel and keeps signals on the focus screen',()=>{

@@ -12,7 +12,7 @@ export const workshopAreas = [
 ];
 
 export function defaultWorkshop(){
-  return {selected:'A',preview:'auto',userId:'',drafts:{},events:[],results:{},step:'hypothesis'};
+  return {selected:'A',preview:'auto',userId:'',drafts:{},events:[],results:{},metricRoles:{},step:'hypothesis'};
 }
 export function loadWorkshop(){
   try {const saved={...defaultWorkshop(),...JSON.parse(localStorage.getItem(WORKSHOP_KEY)||'{}')};return {...saved,userId:/^team-[a-h]-001$/i.test(saved.userId)?'':saved.userId};}

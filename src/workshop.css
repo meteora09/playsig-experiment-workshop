@@ -61,3 +61,19 @@
 .workshop-decision small{font-size:11px;color:#42609d}
 @media(max-width:850px){.workshop-monitor-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.workshop-stages{display:flex;overflow-x:auto}.workshop-stages button{min-width:110px}.workshop-case-bar{grid-template-columns:minmax(90px,1fr) minmax(90px,1.3fr) 50px;font-size:10px;gap:6px}.workshop-case-chart{padding:15px 12px}.workshop-case-intro h4{font-size:17px}}
+.workshop-metric-primer{background:#f3f5ff;border:1px solid #dfe5fa;border-radius:11px;padding:16px 18px;margin-bottom:15px}
+.workshop-metric-primer strong{font-size:13px;color:#34458e}
+.workshop-metric-primer p{font-size:12px;line-height:1.65;color:#53607b;margin:7px 0 0}
+.workshop-metric-list{display:grid;gap:11px}
+.workshop-metric-item{display:grid;grid-template-columns:27px minmax(0,1fr) 145px;gap:12px;border:1px solid #e3e7f0;border-radius:11px;padding:16px;background:#fff}
+.workshop-metric-number{width:26px;height:26px;display:grid;place-items:center;border-radius:7px;background:#edf1ff;color:#4055b4;font-size:12px;font-weight:800}
+.workshop-metric-copy{min-width:0;display:grid;gap:6px}
+.workshop-metric-copy strong{font-size:14px;color:#2e3c65}
+.workshop-metric-copy code{font-size:11px;overflow-wrap:anywhere;color:#3553b1}
+.workshop-metric-copy p,.workshop-metric-copy small{font-size:11px;line-height:1.55;color:#69748a;margin:0}
+.workshop-metric-copy .workshop-external{border:0;padding:2px 0;background:transparent}
+.workshop-metric-item label{display:grid;align-content:start;gap:8px;font-size:11px;font-weight:800;color:#5c6680}
+.workshop-metric-item select{width:100%;padding:9px 8px;border:1px solid #cbd4e9;border-radius:7px;background:#fff;color:#34436e;font:inherit;font-size:12px}
+.workshop-metric-selection{display:grid;gap:7px;margin:16px 0;background:#f4f7ff;border-left:3px solid #4059c8;border-radius:0 9px 9px 0;padding:14px 16px;color:#34437b}
+.workshop-metric-selection strong{font-size:13px}.workshop-metric-selection span{font-size:12px}.workshop-metric-selection small{font-size:11px;line-height:1.5;color:#68738d}
+@media(max-width:650px){.workshop-metric-item{grid-template-columns:27px minmax(0,1fr)}.workshop-metric-item label{grid-column:2}}

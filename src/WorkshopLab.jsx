@@ -8,7 +8,7 @@ import {FunnelClueChart,SignalComparisonChart} from './ClueCharts';
 import ReviewCaseChart from './ReviewCaseChart';
 import {workshopCases} from './workshopCases';
 import {monitoringCharts} from './monitorCharts';
-import {statsigMetricUrl,statsigPowerUrl,workshopGuidance} from './workshopGuidance';
+import {statsigMetricUrl,statsigPowerUrl,workshopGuidance,workshopMetricCandidates} from './workshopGuidance';
 import './workshop.css';
 
 const stages=[['hypothesis','상황·단서'],['design','지표 안내'],['implement','화면 QA'],['monitor','진행 점검'],['analyze','결과 분석']];
@@ -16,6 +16,19 @@ const Link=({href,children})=><a className="workshop-external" href={href} targe
 const historicalBaseline=parseHistoricalBaseline(historicalCsv);
 const formatCount=value=>value.toLocaleString('ko-KR');
 const resultOptions=['배포','점진 배포','롤백','중단','기간 연장','재실험','추가 분석'];
+
+function MetricDesignPanel({area,guide,candidates,roles,onRole,next}){
+  const primary=candidates.find(candidate=>roles[candidate.name]==='primary');
+  const secondary=candidates.filter(candidate=>roles[candidate.name]==='secondary').length;
+  const guardrails=candidates.filter(candidate=>roles[candidate.name]==='guardrail').length;
+  return <div className="workshop-card"><div className="workshop-card-heading"><span>02</span><div><h3>어떤 지표를 볼까요?</h3><p>팀 {area.id}의 실험에 사용할 지표를 고르고 역할을 정하세요. 현재 Statsig 실험 Scorecard에는 역할을 미리 지정하지 않았습니다.</p></div></div>
+    <div className="workshop-metric-primer"><strong>역할을 정하는 기준</strong><p><b>주 지표</b>는 가설의 성공을 직접 판단할 행동, <b>보조 지표</b>는 이어지는 행동이나 추가 관찰, <b>가드레일</b>은 개선 과정에서 악화되면 안 되는 행동입니다.</p><p>Statsig 실험 설정에는 Primary와 Secondary가 있습니다. 가드레일로 고른 지표는 Secondary에 넣고, 허용할 악화 기준을 실험 메모에 적으세요.</p></div>
+    <div className="workshop-metric-list">{candidates.map((candidate,index)=><div className="workshop-metric-item" key={candidate.name}><span className="workshop-metric-number">{index+1}</span><div className="workshop-metric-copy"><strong>{candidate.title}</strong><code>{candidate.name}</code><p>{candidate.description}</p><small>수집: {candidate.eventName} · team_id={candidate.teamId} · step_id={candidate.stepId} · userID 단위</small><Link href={statsigMetricUrl(candidate.name)}>지표 정의 보기</Link></div><label>이 지표의 역할<select aria-label={`${candidate.title} 지표 역할`} value={roles[candidate.name]||''} onChange={event=>onRole(candidate.name,event.target.value)}><option value="">선택 전</option><option value="primary">주 지표</option><option value="secondary">보조 지표</option><option value="guardrail">가드레일</option><option value="exclude">사용 안 함</option></select></label></div>)}</div>
+    <div className="workshop-metric-selection"><strong>팀의 선택</strong><span>주 지표: {primary?.title||'아직 선택하지 않음'} · 보조 {secondary}개 · 가드레일 {guardrails}개</span><small>이 선택은 브라우저에만 저장됩니다. Statsig의 {guide.experimentName}에 팀이 직접 반영한 뒤 실험을 시작하세요.</small></div>
+    <div className="workshop-power-note"><strong>지표와 실제 이벤트의 관계</strong><p>위 지표는 화면의 단계 진입 시 SDK가 보내는 <code>funnel_step_view</code>를 팀과 단계로 필터링한 고유 사용자 수입니다. 단계 진입률이나 이탈률 자체를 계산하는 비율 지표는 아닙니다. 진행 점검·결과 화면의 퍼센트 차트는 워크샵용 합성 예시입니다.</p><p>기간 계산기 참고 지표 <code>{guide.powerMetric}</code>는 실험 전 기준선용이며, 배포 웹의 실시간 SDK 이벤트와 연결된 지표가 아닙니다.</p>{area.id==='H'&&<p>예약 정보 입력 오류율은 현재 별도 이벤트와 지표가 없습니다. 이를 가드레일로 쓰려면 태깅과 지표 정의가 추가로 필요합니다.</p>}</div>
+    <div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig 실험 설정</Link><Link href={statsigPowerUrl}>기간 계산기</Link><button className="workshop-next" onClick={next}>화면 QA 보기 <ArrowRight size={16}/></button></div>
+  </div>;
+}
 
 function BaselineTrend({baseline}){
   const points=baseline.daily;
@@ -32,6 +45,14 @@ export default function WorkshopLab({workshop,onPatch,onLaunch,statsigStatus,eff
   const area=workshopAreas.find(item=>item.id===workshop.selected)||workshopAreas[0];
   const journey=journeyScenarios[area.id];
   const guide=workshopGuidance(area.id);
+  const metricCandidates=workshopMetricCandidates(area.id);
+  const metricRoles=workshop.metricRoles?.[area.id]||{};
+  const setMetricRole=(metricName,role)=>{
+    const next={...metricRoles};
+    if(role==='primary')for(const name of Object.keys(next))if(next[name]==='primary')delete next[name];
+    if(role)next[metricName]=role;else delete next[metricName];
+    onPatch({metricRoles:{...workshop.metricRoles,[area.id]:next}});
+  };
   const reviewCase=workshopCases[area.id];
   const monitorCharts=monitoringCharts(area.id,area.primary);
   const resultAnswer=workshop.results?.[area.id]||{};
@@ -52,7 +73,7 @@ export default function WorkshopLab({workshop,onPatch,onLaunch,statsigStatus,eff
 
         {workshop.step==='hypothesis'&&<div className="workshop-card"><div className="workshop-card-heading"><span>01</span><div><h3>실험 전 상황과 단서</h3><p>기준선의 이탈 구간과 행동을 보고 담당 화면을 살펴보세요.</p></div></div><div className="workshop-baseline"><div><strong>실험 전 방문자 {formatCount(counts[0])}명</strong><small>{baseline.from}~{baseline.to} · {baseline.days}일 합성 행동 데이터 · 실험 노출 없음</small></div><BaselineTrend baseline={baseline}/><FunnelClueChart steps={journey.steps} counts={counts} focus={journey.focus}/><SignalComparisonChart signals={signals} focusCount={counts[journey.focus]} nextCount={counts[journey.focus+1]}/></div><div className="workshop-clue"><strong>{guide.focusStep.title} → {guide.nextStep.title}</strong><span>이 구간 이탈 {(stepDropoff(counts,journey.focus+1)*100).toFixed(1)}% · {formatCount(counts[journey.focus])}명 중 {formatCount(counts[journey.focus+1])}명 진입</span></div><div className="workshop-hypothesis-example"><small>이 기준선에서 의도한 가설 예시</small><strong>{area.hypothesis}</strong><p>{signals.map(signal=>signal.label).join(' · ')} 행동과 {guide.nextStep.title} 진입의 차이를 확인하세요. 화면에서는 ‘{area.change}’ 안을 검증할 수 있습니다.</p></div><div className="workshop-hints"><strong>가설을 위한 질문</strong><ol><li>어떤 정보나 선택을 찾으려고 화면을 다시 살펴봤을까요?</li><li>위 행동을 한 사용자와 하지 않은 사용자의 다음 단계 진입은 어떻게 다를까요?</li><li>담당 화면의 요소 한 가지만 바꾼다면 무엇을 검증하겠나요?</li></ol><p>행동 단서만으로 원인을 단정할 수는 없습니다. 화면을 확인한 뒤 가설을 Statsig의 Hypothesis에 작성하세요.</p></div><div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig에서 가설 작성</Link><button className="workshop-next" onClick={()=>setStep('design')}>지표 안내 보기 <ArrowRight size={16}/></button></div></div>}
 
-        {workshop.step==='design'&&<div className="workshop-card"><div className="workshop-card-heading"><span>02</span><div><h3>Statsig에 입력할 지표</h3><p>실험 설정과 지표 선택은 Statsig에서 진행합니다. 미리 연결된 지표를 확인하거나 변경할 때 아래 이름을 사용하세요.</p></div></div><div className="workshop-guidance-list"><div><small>실험</small><code>{guide.experimentName}</code><span>User ID 배정 · Control/Treatment 50:50 · 배포 웹 이벤트 production 수집</span></div><div><small>Scorecard 1차 지표</small><code>{guide.primaryMetric}</code><span>목표 단계의 고유 사용자 수 · 증가 방향</span><Link href={statsigMetricUrl(guide.primaryMetric)}>지표 열기</Link></div><div><small>Scorecard 후속 지표</small>{guide.guardrailMetric?<><code>{guide.guardrailMetric}</code><span>마지막 단계까지 이어지는지 확인 · 증가 방향</span><Link href={statsigMetricUrl(guide.guardrailMetric)}>지표 열기</Link></>:<span>현재 태깅에는 노출 후 독립적인 보호 지표가 없습니다. 예약 완료 이후 취소·문의 이벤트를 추가해야 합니다.</span>}</div><div><small>기간 계산기 성과 지표</small><code>{guide.powerMetric}</code><span>실험 전 기준선 지표입니다. Scorecard 지표와 행동 의미는 같고 이벤트 이름은 분리되어 있습니다.</span><Link href={statsigMetricUrl(guide.powerMetric)}>기준선 지표 열기</Link></div><div><small>기간 계산기 대상 집단</small><code>{guide.populationFilter}</code><span>Population에서 Qualifying Event를 선택하고 담당 화면 진입자만 남기세요. {guide.populationMetric}은 진입 규모를 비교할 참고 지표입니다.</span></div></div><div className="workshop-power-note"><strong>기간 계산기 확인 결과</strong><p>기준선 지표는 계산기에서 선택되지만 현재 과거 데이터가 없다는 경고가 표시됩니다. 오늘 한 번 보낸 합성 데이터만으로 실제 권장 기간을 확정할 수 없습니다.</p><p>대상 집단과 지표를 선택해 설정 흐름을 연습하고 MDE·유의수준·검정력을 토론하세요. 충분한 기간의 대표 데이터가 쌓인 뒤 계산 결과를 사용합니다.</p></div><div className="workshop-actions"><Link href={guide.experimentUrl}>Statsig 실험 설정</Link><Link href={statsigPowerUrl}>기간 계산기</Link><button className="workshop-next" onClick={()=>setStep('implement')}>화면 QA 보기 <ArrowRight size={16}/></button></div></div>}
+        {workshop.step==='design'&&<MetricDesignPanel area={area} guide={guide} candidates={metricCandidates} roles={metricRoles} onRole={setMetricRole} next={()=>setStep('implement')}/>}
 
         {workshop.step==='implement'&&<div className="workshop-card"><div className="workshop-card-heading"><span>03</span><div><h3>Control / Treatment 화면 QA</h3><p>PLAYSIG의 실제 이용 화면에서 Control과 Treatment를 비교하세요.</p></div></div><div className="workshop-preview-grid"><div className="workshop-preview-option"><span>CONTROL</span><strong>기존 PLAYSIG 목업 화면</strong><p>현재 기본 UI를 유지합니다.</p></div><div className="workshop-preview-option treatment"><span>TREATMENT</span><strong>{area.message}</strong><p>{area.change}</p></div></div><div className="workshop-fields"><label>실제 화면 User ID (선택)<input value={workshop.userId} onChange={event=>onPatch({userId:event.target.value})} placeholder="비워두면 기기별 guest ID"/></label><label>화면 미리보기<select value={workshop.preview} onChange={event=>onPatch({preview:event.target.value})}><option value="auto">자동 배정</option><option value="control">Control 강제 미리보기</option><option value="treatment">Treatment 강제 미리보기</option></select></label></div><p className="workshop-identity-note">{signedIn?'로그인 중에는 계정 User ID가 실험 배정과 이벤트에 사용됩니다.':'비로그인 상태에서 비워두면 기기별 guest ID가 사용됩니다.'} 실제 배정은 담당 화면에서 확인합니다.</p><div className="workshop-assignment">현재 표시: <b>{arm==='treatment'?'Treatment':arm==='control'?'Control':'배정 대기'}</b><small>팀 {area.id} · {activeUserId}</small></div><div className="workshop-actions"><button className="workshop-open" onClick={()=>onLaunch(area)}><Play size={16}/> PLAYSIG 화면 열기</button><Link href={guide.experimentUrl}>Statsig 설정 확인</Link><button className="workshop-secondary" onClick={()=>setStep('monitor')}>진행 점검 보기 <ArrowRight size={16}/></button></div></div>}
 

@@ -17,11 +17,11 @@ Each team's **상황·단서** screen shows a 56-day synthetic baseline: daily v
 
 The **진행 점검** screen has seven-day synthetic charts for cumulative assignment, group balance, daily exposure, users who saw both variants, and the team's primary metric. Teams D, F, G, and H also have a downstream or segment chart. The case interpretation is behind a hint disclosure. On **결과 분석**, participants choose a decision and can write their reasoning; both are saved per team in localStorage. The example interpretation becomes available only after a choice. These workshop charts are not live Statsig results.
 
-The **지표 안내** screen names the Statsig metrics for scorecards and power analysis. Participants make experiment decisions in Statsig. The site sends workshop events through the public Statsig client SDK key when configured; it does not contain a server secret.
+The **지표 안내** screen lists four existing metrics per team, explains their behavior in Korean, and lets participants choose primary, secondary, guardrail, or unused. Choices are saved locally; participants apply them in Statsig. Statsig's experiment scorecard has Primary and Secondary sections, so a guardrail choice belongs in Secondary with an agreed harm threshold in the experiment notes. The site sends workshop events through the public Statsig client SDK key when configured; it does not contain a server secret.
 
-## Ready-to-run experiments
+## Preconfigured experiment shells
 
-The eight Statsig experiments `playsig_workshop_team_a` through `playsig_workshop_team_h` are wired to the normal PLAYSIG storefront. Each has a Control and Treatment group with the `experience` parameter set to `control` or `treatment`. The experiment is evaluated on its actual focus screen, and the site emits the exact `playsig_<team>_step_<number>_<step>` events used by each scorecard as the user continues through the storefront. Selecting a team in the workshop limits experiment evaluation and funnel events to that team's area.
+The eight Statsig experiments `playsig_workshop_team_a` through `playsig_workshop_team_h` are wired to the normal PLAYSIG storefront. Each has a Control and Treatment group with the `experience` parameter set to `control` or `treatment`. Their scorecard metrics are intentionally unassigned so participants must choose at least one Primary metric before starting an experiment. The experiment is evaluated on its actual focus screen. As users continue through the storefront, the SDK sends `funnel_step_view` with `team_id` and `step_id`; the four existing `event_user` metrics per team filter this event and count unique User IDs. A parallel `playsig_<team>_step_<number>_<step>` event is also sent for debugging, but the existing `event_user` metric definitions use `funnel_step_view`. Selecting a team in the workshop limits experiment evaluation and funnel events to that team's area.
 
 | Team | Actual focus screen | Treatment |
 | --- | --- | --- |
