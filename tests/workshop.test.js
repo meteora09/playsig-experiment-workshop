@@ -45,10 +45,12 @@ test('Statsig guidance maps each team to its actual target and baseline metric',
   for(const [area,scenario] of Object.entries(journeyScenarios)){
     const guide=workshopGuidance(area);
     const candidates=workshopMetricCandidates(area);
-    assert.equal(candidates.length,4);
-    assert.equal(candidates[scenario.success].name,`playsig_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
-    assert.ok(candidates.every((candidate,index)=>candidate.eventName==='funnel_step_view'&&candidate.teamId===area&&candidate.stepId===scenario.steps[index].id));
-    assert.equal(stepMetricEvent(area,scenario.success,scenario.steps[scenario.success].id),candidates[scenario.success].name);
+    assert.equal(candidates.length,scenario.steps.length+1);
+    assert.equal(candidates[0].name,`playsig_${area.toLowerCase()}_conversion_${scenario.steps[scenario.success].id}`);
+    assert.equal(candidates[0].kind,'conversion');
+    assert.ok(candidates.every(candidate=>candidate.eventName==='funnel_step_view'&&candidate.teamId===area));
+    assert.ok(candidates.slice(1).every((candidate,index)=>candidate.stepId===scenario.steps[index].id));
+    assert.equal(stepMetricEvent(area,scenario.success,scenario.steps[scenario.success].id),candidates[scenario.success+1].name);
     assert.equal(guide.powerMetric,`playsig_baseline_${area.toLowerCase()}_step_${scenario.success+1}_${scenario.steps[scenario.success].id}`);
     assert.ok(guide.populationFilter.includes(`step_id=${scenario.steps[scenario.focus].id}`));
   }
