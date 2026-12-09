@@ -25,6 +25,8 @@ For the published Pages build, use the `development` Statsig environment. Partic
 
 Signed-in accounts use their account ID for experiment evaluation and events. Logged-out workshop visitors use the User ID entered on the QA screen. Login, signup with automatic login, logout, and cross-tab changes switch the active Statsig user. Mock login sessions expire after eight hours and are rechecked on tab focus, visibility changes, and every 30 seconds. Open tabs share the same session through localStorage.
 
+To compare variants without adding Statsig exposures, choose **Control 강제 미리보기** on the QA screen before opening the journey. The small three-dot button beside the team name then switches the current screen between Control and Treatment without restarting its steps. These manual QA views do not send workshop events to Statsig. An automatic journey that was already opened may have recorded its initial experiment exposure before switching to QA mode.
+
 ## Deploy
 
 Push to `main` in `meteora09/playsig-experiment-workshop`. GitHub Actions builds and publishes the site to GitHub Pages. The workflow uses a public Statsig client key in the build environment. Server credentials, internal facilitator notes, and raw bulk event files are excluded from Git.
