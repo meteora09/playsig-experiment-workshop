@@ -11,6 +11,14 @@ let client;
 let clientUserId;
 let pending=Promise.resolve();
 
+function observeDelivery(sdk){
+  sdk.on('log_event_called',({event})=>console.info('Statsig 이벤트 큐 등록',event.eventName));
+  sdk.on('pre_logs_flushed',({events})=>console.info('Statsig 이벤트 전송 시도',events.map(event=>event.eventName).join(',')));
+  sdk.on('logs_flushed',({events})=>console.info('Statsig 이벤트 전송 완료',events.map(event=>event.eventName).join(',')));
+  sdk.on('initialization_failure',()=>console.warn('Statsig SDK 초기화 실패'));
+  sdk.on('error',({error,tag})=>console.warn('Statsig SDK 오류',tag,error));
+}
+
 export function storefrontUserId(user){
   if(user?.id)return user.id;
   let id=localStorage.getItem(GUEST_KEY);
@@ -26,7 +34,9 @@ async function withUser(userId,operation){
     if(!client){
       const {StatsigClient}=await import('@statsig/js-client');
       client=new StatsigClient(statsigWorkshopConfig.clientKey,{userID:userId},{environment:{tier:statsigWorkshopConfig.environment}});
+      observeDelivery(client);
       await client.initializeAsync({timeoutMs:2500});
+      console.info('Statsig SDK 초기화 상태',client.loadingStatus);
       clientUserId=userId;
     }else if(clientUserId!==userId){
       await client.updateUserAsync({userID:userId},{timeoutMs:2500});

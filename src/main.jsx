@@ -143,10 +143,10 @@ function App(){
  const addCart=(p,count=1)=>{trackStorefrontEvent('add_to_cart',{product_id:p.id,category_id:p.category,quantity:count,price:p.price},behaviorUser);update(d=>{const old=d.cart.find(x=>x.id===p.id);return {...d,cart:old?d.cart.map(x=>x.id===p.id?{...x,quantity:x.quantity+count}:x):[...d.cart,{id:p.id,quantity:count}]}});setToast('장바구니에 담았어요')};
  const toggleWish=(id)=>{const product=products.find(p=>p.id===id);if(product)trackBehavior(favoriteTag(product,db.wishes.includes(id)),behaviorUser);update(d=>({...d,wishes:d.wishes.includes(id)?d.wishes.filter(x=>x!==id):[...d.wishes,id]}))};
  const chooseCategory=(id)=>{if(page==='home'){logStorefrontStep('A',1);if(id==='ticket'||id==='all')logStorefrontStep('A',2)}if(id==='hotel')setHotelStage('region');recordWorkshop('explore_start',{category:id});trackStorefrontEvent('category_viewed',{category_id:id},behaviorUser);setCategory(id);setSearchText('');if(id==='ticket'){setTicketGenre('all');go('ticket')}else if(id==='all')go('list');else go('travel')};
- const openTicketHome=()=>{setTicketGenre('all');go('ticket')};
+ const openTicketHome=()=>{trackStorefrontEvent('category_viewed',{category_id:'ticket',source:'top_nav'},behaviorUser);setTicketGenre('all');go('ticket')};
  const changeTicketGenre=(id)=>{logStorefrontStep('E',1);logStorefrontStep('E',2);recordWorkshop('ticket_category_open',{genre:id});trackStorefrontEvent('ticket_category_viewed',{genre_id:id},behaviorUser);setTicketGenre(id);window.scrollTo({top:0,behavior:'smooth'})};
  const openTicketList=()=>{setCategory('ticket');setSearchText('');go('list')};
- const selectMegaItem=(target)=>{const [kind,value]=target.split(':');if(kind==='ticket'){setTicketGenre(value);go('ticket')}else if(kind==='category')chooseCategory(value);else go(value)};
+ const selectMegaItem=(target)=>{const [kind,value]=target.split(':');if(kind==='ticket'){trackStorefrontEvent('category_viewed',{category_id:'ticket',source:'mega_menu'},behaviorUser);setTicketGenre(value);go('ticket')}else if(kind==='category')chooseCategory(value);else go(value)};
  const doSearch=(e)=>{e?.preventDefault();trackBehavior(searchTag(query),behaviorUser);setSearchText(query.trim());setCategory('all');go('list')};
  const openCart=()=>{logStorefrontStep('H',0);trackBehavior(cartIntroTag(cartProducts),behaviorUser);go('cart')};
  const saveCoupon=(d,userId,couponId)=>({...d,couponsByUser:{...d.couponsByUser,[userId]:[...new Set([...(d.couponsByUser?.[userId]||[]),couponId])]}});
